@@ -501,9 +501,9 @@ function draw(){
       ['Logistics Cost Ratio','Σ cost ÷ Σ net sales × 100%'],
       ['Warehouse Cost','Rent, manpower, handling, operations'],
       ['Distribution Cost','Linehaul, delivery, cross-dock'],
-      ['Target Ratio / Variance','Target resmi Finance belum tersedia']
-    ].map(([t,m])=>`<div class="ct4-card"><div class="ct4-k">${t}</div><div class="ct4-v small">DATA REQUIRED</div><div class="ct4-m">${m}</div></div>`).join('')}</div>
-    <div class="ct4-panel ct4-report"><div class="ct4-panel-body"><div class="ct4-note"><b>Analisis yang disiapkan:</b> Actual vs Target/Budget, trend MoM dan YoY, warehouse vs transport cost, biaya per rit/kg, load factor dan pemicu kenaikan biaya. Tidak ada klaim penghematan tanpa rekonsiliasi Finance.</div><button class="ct4-link" data-ct4-nav="cost">Buka laporan Logistics Cost Ratio →</button></div></div>
+      ['Target Cost / GMV','Batas manajemen SLS; nilai aktual belum tersedia']
+    ].map(([t,m])=>`<div class="ct4-card"><div class="ct4-k">${t}</div><div class="ct4-v small">${t==="Target Cost / GMV"?fmt(Number(CONFIG.logistics_gmv_target_pct||2.5),2)+"%":"DATA REQUIRED"}</div><div class="ct4-m">${m}</div></div>`).join('')}</div>
+    <div class="ct4-panel ct4-report"><div class="ct4-panel-body"><div class="ct4-note"><b>Target biaya logistik terhadap GMV:</b> maksimal ${fmt(Number(CONFIG.logistics_gmv_target_pct||2.5),2)}%. GMV retail referensi berbeda dari net sales Finance. Rasio aktual GMV belum tersedia. <b>Analisis yang disiapkan:</b> Actual vs Target/Budget, trend MoM dan YoY, warehouse vs transport cost, biaya per rit/kg, load factor dan pemicu kenaikan biaya. Tidak ada klaim penghematan tanpa rekonsiliasi Finance.</div><button class="ct4-link" data-ct4-nav="cost">Buka laporan Logistics Cost Ratio →</button></div></div>
 
     <div class="ct4-section-head"><h3>06 · Enam KPI Resmi Manager</h3><span>Bobot 100% · Achievement ≠ Data Coverage</span></div>
     <div class="ct4-panel"><div class="ct4-table-wrap"><table class="ct4-table">
