@@ -984,7 +984,7 @@
 <div class="topbar"><div><h1>Upload Rekap Excel Bulanan</h1><div class="period">Arsip data manual RDC nasional • Monthly Report, Delivery Breakdown, Stock Rata-Rata, dan Kepecahan</div></div></div>
 <div id="monthlyExcelAccess" class="warn-box warn" style="display:none;">🔒 Upload rekap bulanan khusus akun Master.</div>
 <div id="monthlyExcelMain" class="kpi-card" style="max-width:950px;display:flex;flex-direction:column;gap:14px;padding:22px;margin:12px 0 30px;">
-<div class="warn-box info">Arsip dan sinkronisasi dashboard adalah dua proses terpisah. Status UPLOADED = file tersimpan, belum masuk tabel KPI. Status VERIFIED = sudah diperiksa; untuk arsip Stock Rata-Rata November yang telah direkonsiliasi, data Oktober–November sudah dimasukkan ke Stock History. Pastikan jenis laporan dan periode sesuai isi file sebelum menyimpan.</div>
+<div class="warn-box info">Setelah upload, pilih Validasi &amp; sinkronisasi pada riwayat. Pilih bulan dan dataset, cek hasil rekonsiliasi 5 RDC serta preview perubahan, kemudian terapkan ke tabel KPI. Status UPLOADED hanya berarti arsip tersimpan; status sinkronisasi ditampilkan per dataset. File asli tidak dihapus.</div>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
 <label style="font-size:12px;font-weight:700;">Jenis laporan<select class="filter-select" id="monthlyExcelType" style="display:block;width:100%;margin-top:6px;">
 <option value="MONTHLY_REPORT">1. All-WH Monthly Report</option>
@@ -997,7 +997,7 @@
 <div id="monthlyExcelPreview" style="font-size:12px;color:var(--stone);">Pilih file untuk melihat daftar sheet sebelum menyimpan.</div>
 <button class="btn-small btn-save" style="max-width:260px;padding:12px 16px;" id="monthlyExcelSave" type="button">⇧ Upload &amp; Simpan Arsip</button>
 <div id="monthlyExcelMsg" role="status" aria-live="polite" style="font-size:12px;"></div>
-<div class="section-label">Riwayat Upload • Buka file dari arsip</div>
+<div class="section-label">Riwayat Upload &amp; Sinkronisasi KPI</div>
 <div id="monthlyExcelHistory" style="font-size:12px;color:var(--stone);">Belum dimuat.</div>
 </div></div>
 <div id="page-upload" class="page">
@@ -6199,6 +6199,7 @@ async function monthlyExcelHistory(){
  if(!rows.length){host.textContent='Belum ada file yang tersimpan.';return;}
  host.innerHTML='<div style="overflow-x:auto"><table class="admin-table"><thead><tr><th>Periode</th><th>Laporan</th><th>File</th><th>Waktu</th><th>Status</th><th>Arsip</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+monthlyExcelEscape(r.period_month)+'</td><td>'+monthlyExcelEscape(r.report_type)+'</td><td>'+monthlyExcelEscape(r.source_filename)+'</td><td>'+monthlyExcelEscape(new Date(r.uploaded_at).toLocaleString('id-ID'))+'</td><td>'+monthlyExcelEscape(r.status)+'</td><td><button type="button" class="btn-small" data-monthlydownload="'+r.id+'">Unduh</button></td></tr>').join('')+'</tbody></table></div>';
  host.querySelectorAll('[data-monthlydownload]').forEach(btn=>btn.onclick=()=>monthlyExcelDownload(rows.find(r=>String(r.id)===btn.dataset.monthlydownload)));
+ if(typeof window.ctMonthlyEnhanceHistoryV8==='function')await window.ctMonthlyEnhanceHistoryV8(rows,host);
  }catch(e){host.textContent='Riwayat gagal dimuat: '+e.message;}
 }
 async function monthlyExcelDownload(r){
@@ -6241,5 +6242,6 @@ document.getElementById('navMonthlyExcel')?.addEventListener('click',()=>{
 
 
 </script>
+<script src="/monthly_sync_datahealth_v8.js?v=20261214-v8"></script>
 </body>
 </html>
