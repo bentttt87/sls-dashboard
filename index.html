@@ -984,7 +984,7 @@
 <div class="topbar"><div><h1>Upload Rekap Excel Bulanan</h1><div class="period">Arsip data manual RDC nasional • Monthly Report, Delivery Breakdown, Stock Rata-Rata, dan Kepecahan</div></div></div>
 <div id="monthlyExcelAccess" class="warn-box warn" style="display:none;">🔒 Upload rekap bulanan khusus akun Master.</div>
 <div id="monthlyExcelMain" class="kpi-card" style="max-width:950px;display:flex;flex-direction:column;gap:14px;padding:22px;margin:12px 0 30px;">
-<div class="warn-box info">Upload hanya menambah arsip terkontrol. Dashboard belum menganggap isi workbook ini sebagai angka KPI hingga proses mapping/validasi data selesai. File historis tidak akan menghapus periode sebelumnya.</div>
+<div class="warn-box info">Arsip dan sinkronisasi dashboard adalah dua proses terpisah. Status UPLOADED = file tersimpan, belum masuk tabel KPI. Status VERIFIED = sudah diperiksa; untuk arsip Stock Rata-Rata November yang telah direkonsiliasi, data Oktober–November sudah dimasukkan ke Stock History. Pastikan jenis laporan dan periode sesuai isi file sebelum menyimpan.</div>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
 <label style="font-size:12px;font-weight:700;">Jenis laporan<select class="filter-select" id="monthlyExcelType" style="display:block;width:100%;margin-top:6px;">
 <option value="MONTHLY_REPORT">1. All-WH Monthly Report</option>
@@ -1186,7 +1186,7 @@ async function sbSelect(table, query=''){
 let RDC = {};
 let CONFIG = { occ_underused_pct: 50, occ_watch_pct: 85, occ_overload_pct: 100,
   w_financial: 40, w_risk: 25, w_urgency: 20, w_actionability: 15,
-  invdays_target: 45, invdays_watch: 60, invdays_critical: 75, invdays_minimum: 20, stale_hours: 48 };
+  invdays_target: 45, invdays_watch: 60, invdays_critical: 75, invdays_minimum: 20, stale_hours: 48, logistics_gmv_target_pct: 2.5 };
 let RDC_MASTER = {};
 let CURRENT_PASSWORD = '';
 let CURRENT_ROLE = '';
@@ -4155,7 +4155,7 @@ async function bootDashboard(){
         occ_underused_pct: Number(cfgRows[0].occ_underused_pct), occ_watch_pct: Number(cfgRows[0].occ_watch_pct), occ_overload_pct: Number(cfgRows[0].occ_overload_pct),
         w_financial: Number(cfgRows[0].w_financial ?? 40), w_risk: Number(cfgRows[0].w_risk ?? 25), w_urgency: Number(cfgRows[0].w_urgency ?? 20), w_actionability: Number(cfgRows[0].w_actionability ?? 15),
         invdays_target: Number(cfgRows[0].invdays_target ?? 45), invdays_watch: Number(cfgRows[0].invdays_watch ?? 60), invdays_critical: Number(cfgRows[0].invdays_critical ?? 75), invdays_minimum: Number(cfgRows[0].invdays_minimum ?? 20),
-        stale_hours: Number(cfgRows[0].stale_hours ?? 48)
+        stale_hours: Number(cfgRows[0].stale_hours ?? 48), logistics_gmv_target_pct: Number(cfgRows[0].logistics_gmv_target_pct ?? 2.5)
       };
     }
   }catch(e){}
@@ -6156,12 +6156,12 @@ setTimeout(syncManagementStoryline,1200);
 <script src="wms_integration_v94.js?v=20260916c"></script>
 <script src="/user_admin_v107.js?v=20261031-v52-account-password-login-verified"></script>
 <script src="/occupancy_monthly_v1.js?v=20261029-stock-month-sync"></script>
-<script src="/control_tower_v3.js?v=20261029-v32-monthly-occupancy"></script>
-<script src="/control_tower_v6_ui.js?v=20261214-report-v6"></script>
+<script src="/control_tower_v3.js?v=20261214-gmv-target-v7"></script>
+<script src="/control_tower_v6_ui.js?v=20261214-gmv-target-v7"></script>
 <script src="/commercial_kpi_live_v1.js?v=20261029-v41-excess-explainer"></script>
 <script src="/master_upload_v48.js?v=20261030-v48-secure-imports"></script>
 <script src="/retail_upload_oneclick_v54.js?v=20261105-retail-autodetect"></script>
-<script src="/trip_efficiency_report_v1.js?v=20261105-trip-index-v1"></script>
+<script src="/trip_efficiency_report_v1.js?v=20261214-gmv-target-v7"></script>
 <script>
 /* Monthly manual Excel files: private archive; NO automatic KPI overwrite. */
 let monthlyExcelSelectedMeta=null;
@@ -6173,7 +6173,7 @@ async function monthlyExcelInit(){
  document.getElementById('monthlyExcelAccess').style.display=ready?'none':'block';
  document.getElementById('monthlyExcelSave').disabled=!ready;
  if(!ready){ document.getElementById('monthlyExcelHistory').textContent='Silakan login dengan akun Master aktif untuk mengakses arsip.'; return; }
- let input=document.getElementById('monthlyExcelPeriod');if(!input.value)input.value=new Date().toLocaleDateString('en-CA').slice(0,7);
+ let input=document.getElementById('monthlyExcelPeriod');if(!input.value){const today=new Date();const prev=new Date(today.getFullYear(),today.getMonth()-1,1);input.value=prev.getFullYear()+'-'+String(prev.getMonth()+1).padStart(2,'0');}
  await monthlyExcelHistory();
 }
 async function monthlyExcelInspect(){
@@ -6186,6 +6186,8 @@ async function monthlyExcelInspect(){
  const sheets=wb.SheetNames||[];
  if(!sheets.length)throw Error('Workbook tidak memiliki sheet.');
  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b))).map(x=>x.toString(16).padStart(2,'0')).join('');
+ const n=f.name.toLowerCase(),sn=sheets.join(' ').toLowerCase();const kind=/delivery breakdown/.test(n)||sn.includes('delivery breakdown')?'DELIVERY_BREAKDOWN':/stock rata/.test(n)||sn.includes('stock rata-rata')?'STOCK_AVERAGE':/kepecahan/.test(n)||sn.includes('kepecahan 2025')?'BREAKAGE_COMPARISON':/monthly report/.test(n)||sn.includes('deliver out')?'MONTHLY_REPORT':null;if(kind)document.getElementById('monthlyExcelType').value=kind;
+ const months={jan:1,feb:2,mar:3,apr:4,may:5,mei:5,jun:6,jul:7,aug:8,agu:8,sep:9,oct:10,okt:10,nov:11,dec:12,des:12};const matched=n.match(/\b(jan|feb|mar|apr|may|mei|jun|jul|aug|agu|sep|oct|okt|nov|dec|des)[a-z]*[\s._-]+(20\d{2})\b/i);if(matched)document.getElementById('monthlyExcelPeriod').value=matched[2]+'-'+String(months[matched[1].toLowerCase()]).padStart(2,'0');
  monthlyExcelSelectedMeta={file:f,sheets,hash};
  p.textContent=f.name+' • '+(f.size/1048576).toFixed(2)+' MB • '+sheets.length+' sheet: '+sheets.slice(0,8).join(', ')+(sheets.length>8?' ...':'');
  }catch(e){p.textContent='Gagal membaca struktur workbook: '+e.message;}
@@ -6222,7 +6224,7 @@ async function monthlyExcelSave(){
  const row={report_type:type,period_month:period,source_filename:f.name,file_sha256:m.hash,storage_path:path,file_size_bytes:f.size,workbook_sheets:m.sheets,status:'UPLOADED'};
  const saved=await fetch(SUPABASE_URL+'/rest/v1/monthly_manual_report_upload_v1',{method:'POST',headers:{apikey:SUPABASE_ANON_KEY,Authorization:'Bearer '+authHeader(),'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify(row)});
  if(!saved.ok)throw Error('File tersimpan tetapi metadata belum tercatat: '+(await saved.text()).slice(0,220));
- monthlyExcelMessage('Berhasil: '+f.name+' tersimpan sebagai arsip '+type+' '+period+'.');
+ monthlyExcelMessage('Berhasil: '+f.name+' tersimpan sebagai arsip '+type+' '+period+'. Status UPLOADED — belum memperbarui angka KPI.');
  document.getElementById('monthlyExcelFile').value='';monthlyExcelSelectedMeta=null;document.getElementById('monthlyExcelPreview').textContent='File sudah tersimpan. Pilih file berikutnya.';
  await monthlyExcelHistory();
  }catch(e){monthlyExcelMessage(e.message,true);}finally{button.disabled=false;}
