@@ -103,9 +103,9 @@ body{background:var(--ct4-bg)!important;color:var(--ct4-ink)!important;font-fami
 #appRoot.app[style*="display: none"]{display:none!important}
 #appRoot.app[style*="display:none"]{display:none!important}
 .sidebar{background:#fff!important;border-right:1px solid var(--ct4-line)!important;box-shadow:none!important;padding:23px 14px!important;color:var(--ct4-ink)!important}
-.sidebar .brand{gap:10px!important;align-items:center!important;padding:0 9px 12px!important;margin-bottom:8px!important;border-bottom:1px solid var(--ct4-line);flex-direction:row!important}
+.sidebar .brand{gap:8px!important;align-items:center!important;justify-content:center!important;text-align:center!important;padding:0 9px 12px!important;margin-bottom:8px!important;border-bottom:1px solid var(--ct4-line);flex-direction:column!important;overflow:visible!important}
 .sidebar .brand>span{color:var(--ct4-navy)!important;font-weight:800!important;font-size:12px!important;line-height:1.25!important;align-self:center!important}
-.sidebar .brand-official-logo{width:78px!important;max-width:78px!important;background:transparent!important}
+.sidebar .brand-official-logo{display:block!important;width:176px!important;max-width:100%!important;height:auto!important;max-height:none!important;object-fit:contain!important;object-position:center!important;margin:0 auto!important;background:#fff!important;flex:0 0 auto!important;overflow:visible!important}
 .sidebar .brand-sub{color:#7c8a9c!important;text-transform:none!important;letter-spacing:0!important;margin:0 9px 7px!important;font-size:11px!important}
 .sidebar .nav-scroll{padding:0 14px!important;margin:0 -14px!important}
 .sidebar .nav-section-title{color:#8290a2!important;letter-spacing:1.4px!important;font-size:10px!important;font-weight:800!important;margin:17px 9px 9px!important}
