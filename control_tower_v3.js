@@ -92,8 +92,8 @@
       <div id="v3OccContent">Memuat data...</div>
     </div>
     <div id="page-v3-costratio" class="page">
-      <div class="topbar"><div><h1>Logistics Cost Ratio</h1><div class="period">Warehouse + Distribution Cost terhadap Net Sales</div></div></div>
-      <div class="v3-warning"><b>Data governance:</b> Cost Ratio baru boleh ditetapkan sebagai KPI resmi jika biaya dan net sales menggunakan RDC, periode, dan definisi Finance yang sama. Tidak boleh menganggap data kosong sebagai biaya nol.</div>
+      <div class="topbar"><div><h1>Logistics Cost Ratio</h1><div class="period">Warehouse + Distribution Cost terhadap Net Sales · target terpisah terhadap GMV: 2,5%</div></div></div>
+      <div class="v3-warning"><b>Target management:</b> Logistics Cost / GMV maksimal ${Number(CONFIG.logistics_gmv_target_pct||2.5).toLocaleString("id-ID")}% (GMV retail reference bukan net sales Finance). Aktual Cost / GMV: DATA REQUIRED sampai nilai barang dan biaya aktual terhubung. <b>Data governance:</b> Cost Ratio baru boleh ditetapkan sebagai KPI resmi jika biaya dan net sales menggunakan RDC, periode, dan definisi Finance yang sama. Tidak boleh menganggap data kosong sebagai biaya nol.</div>
       <div id="v3CostContent"></div>
       <div class="v3-block"><div class="v3-section-title">Simulasi What-if (bukan KPI aktual)</div><div class="v3-muted">Masukkan biaya dan penjualan untuk menghitung dampak skenario. Nilai tidak disimpan sebagai aktual.</div>
         <div class="v3-controls"><label>Warehouse Cost (Rp)<input id="v3SimWh" type="number" min="0" placeholder="Contoh 100000000"></label>
