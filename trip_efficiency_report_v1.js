@@ -26,7 +26,7 @@ panel.innerHTML=`
   <button id="ctTripRefresh" type="button">Refresh Data</button>
   <button id="ctTripExport" type="button">Export CSV</button>
  </div>
- <div id="ctTripStatus" style="font-size:12px;color:#78716c;margin:12px 0"></div>
+ <div class="v3-muted" style="margin:10px 0"><b>Target Cost / GMV:</b> maksimal 2,5% · Aktual: DATA REQUIRED (belum ada detail material per rit dan nilai GMV). Cost Index berbasis Rp/kg tetap indikator terpisah, bukan Cost / GMV.</div><div id="ctTripStatus" style="font-size:12px;color:#78716c;margin:12px 0"></div>
  <div id="ctTripKpis" class="v3-grid3" style="margin-bottom:15px"></div>
  <div class="v3-table-wrap" style="overflow-x:auto"><table class="v3-table" style="min-width:1050px;width:100%;font-size:13px"><thead><tr><th>Tanggal</th><th>RDC</th><th>Vendor</th><th>Trip / Rute</th><th>Kapasitas</th><th>Aktual</th><th>Load Utilization</th><th>Biaya Trip</th><th>Rp/kg Baseline</th><th>Rp/kg Aktual</th><th>Cost Index</th><th>Selisih</th></tr></thead><tbody id="ctTripBody"></tbody></table></div>
  <div class="v3-warning" style="margin-top:13px"><b>Metode agregasi:</b> Load Utilization = total berat aktual ÷ total kapasitas; Cost Index = (total ongkos ÷ total berat aktual) ÷ (total ongkos ÷ total kapasitas). Hanya trip yang valid dijumlahkan; ongkos dan tonase tidak di-rata-rata per baris. Indeks ini mengukur efisiensi muatan pada biaya trip tetap, bukan realisasi penghematan kas.</div>
