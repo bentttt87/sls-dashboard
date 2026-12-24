@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id);
 const fmt=(n,d=0)=>Number.isFinite(Number(n))?Number(n).toLocaleString('id-ID',{minimumFractionDigits:d,maximumFractionDigits:d}):'—';
 const safe=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const names=['Jakarta','Semarang','Surabaya','Denpasar','Palembang'];
-const st={doi:[],commercial:[],occ:[],monthStocks:[],capacity:[],opname:[],breakage:[],breakageSync:null,breakageScope:null,breakageError:null,breakageSeq:0,freight:[],slaQuality:[],checks:[],loaded:false,busy:null,asof:null};
+const st={doi:[],commercial:[],occ:[],monthStocks:[],capacity:[],opname:[],breakage:[],breakageSync:null,breakageTargets:[],breakageScope:null,breakageError:null,breakageSeq:0,freight:[],slaQuality:[],checks:[],loaded:false,busy:null,asof:null};
 const dc={0:'DATA REQUIRED'};
 const pct=(a,b)=>b>0?a/b*100:null;
 const dateLabel=s=>s?new Date(String(s).slice(0,10)+'T12:00:00').toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'}):'—';
@@ -66,16 +66,22 @@ function evidence(area){
 }
 function breakageArea(){const a=selected();return a==='Semua'?'ALL':names.includes(a)?a:'ALL'}
 function breakageData(){return st.breakageScope===breakageArea()?st.breakageSync:null}
+function breakageTargetText(code){
+ const scope=breakageArea(),rows=st.breakageScope===scope?st.breakageTargets:[];
+ const t=rows.find(x=>x.kpi_code===code&&x.scope_rdc===scope)||rows.find(x=>x.kpi_code===code&&x.scope_rdc==='ALL');
+ const raw=t?.target_rate_per_10000;
+ return raw!=null&&raw!==''&&Number.isFinite(Number(raw))?'Target aktif (referensi '+(t.scope_rdc==='ALL'?'Nasional':t.scope_rdc)+'): ≤'+fmt(Number(raw)/10,3)+' /1.000 BOX':'Target aktif belum tersedia';
+}
 async function refreshBreakage(force=false,paintNow=true){
  const scope=breakageArea();if(!force&&st.breakageScope===scope&&st.breakageSync)return;
  if(IS_OFFLINE_MODE||(typeof AUTH_SESSION_OK!=='undefined'&&!AUTH_SESSION_OK))return;
- const seq=++st.breakageSeq;st.breakageScope=scope;st.breakageSync=null;st.breakageError=null;
+ const seq=++st.breakageSeq;st.breakageScope=scope;st.breakageSync=null;st.breakageTargets=[];st.breakageError=null;
  if(paintNow)draw();
  try{
- const payload=await sbRpc('control_tower_breakage_sync_v1',{p_rdc:scope});
+ const [payload,targets]=await Promise.all([sbRpc('control_tower_breakage_sync_v1',{p_rdc:scope}),sbRpc('breakage_kpi_settings_v48',{p_scope:scope}).catch(()=>[])]);
  if(seq!==st.breakageSeq||scope!==breakageArea())return;
  if(payload?.source!=='SLS Breakage Monitoring')throw new Error('Sumber tidak valid');
- st.breakageSync=payload;
+ st.breakageSync=payload;st.breakageTargets=Array.isArray(targets)?targets:[];
  }catch(err){if(seq!==st.breakageSeq||scope!==breakageArea())return;
  st.breakageError='Gagal mengambil Breakage Monitoring; cek sesi login atau jaringan.';
  console.warn('Breakage integration',err);
@@ -532,8 +538,8 @@ function draw(){
         <div class="ct4-metrics four" style="margin-top:12px">
           <div class="ct4-card tone-blue"><div class="ct4-k">Insiden ${safe(bi?.month||'terkini')}</div><div class="ct4-v">${bi?.month?fmt(bi.incident_count):'DATA REQUIRED'}</div><div class="ct4-m">${bi?.month?fmt(bi.qty_box)+' box · '+bi.rdc_reported+'/'+bs.expected_rdc+' RDC melapor':'Belum tersedia'}</div></div>
           <div class="ct4-card tone-amber"><div class="ct4-k">Belum disetujui</div><div class="ct4-v">${bi?.month?fmt(bi.pending_count):'—'}</div><div class="ct4-m">${bi?.month?fmt(bi.approved_count)+' approved · '+fmt(bi.approved_box)+' box':'Menunggu laporan'}</div></div>
-          <div class="ct4-card tone-blue"><div class="ct4-k">Delivery KPI · ${safe(bk?.month||'—')}</div><div class="ct4-v">${bk?.month&&Number(bk.delivered_box)>0&&bk.delivery_rate_10k!=null?fmt(Number(bk.delivery_rate_10k)/10,3)+' <small>/1.000 BOX</small>':'DATA REQUIRED'}</div><div class="ct4-m">Rekap historis · Pecah Kirim / Delivered Box</div></div>
-          <div class="ct4-card tone-blue"><div class="ct4-k">Warehouse KPI · ${safe(bk?.month||'—')}</div><div class="ct4-v">${bk?.month&&Number(bk.stock_exposure_box)>0&&bk.warehouse_rate_10k!=null?fmt(Number(bk.warehouse_rate_10k)/10,3)+' <small>/1.000 BOX</small>':'DATA REQUIRED'}</div><div class="ct4-m">Rekap legacy · Gudang / Stock Exposure</div></div>
+          <div class="ct4-card tone-blue"><div class="ct4-k">Delivery KPI · ${safe(bk?.month||'—')}</div><div class="ct4-v">${bk?.month&&Number(bk.delivered_box)>0&&bk.delivery_rate_10k!=null?fmt(Number(bk.delivery_rate_10k)/10,3)+' <small>/1.000 BOX</small>':'DATA REQUIRED'}</div><div class="ct4-m">Rekap historis · Pecah Kirim / Delivered Box<br>${safe(breakageTargetText('delivery'))}</div></div>
+          <div class="ct4-card tone-blue"><div class="ct4-k">Warehouse KPI · ${safe(bk?.month||'—')}</div><div class="ct4-v">${bk?.month&&Number(bk.stock_exposure_box)>0&&bk.warehouse_rate_10k!=null?fmt(Number(bk.warehouse_rate_10k)/10,3)+' <small>/1.000 BOX</small>':'DATA REQUIRED'}</div><div class="ct4-m">Rekap legacy · Gudang / Stock Exposure<br>${safe(breakageTargetText('warehouse'))}</div></div>
         </div>
          <div class="ct6-report-grid">${reportBar("Breakage per RDC · box","Kuantitas insiden tercatat; bukan rasio KPI.",(bs?.rdc_rows||[]).filter(x=>x.reported).map(x=>({name:x.rdc,value:x.qty_box})),"box")}${reportBar("Insiden per RDC","Jumlah insiden tercatat pada periode sumber.",(bs?.rdc_rows||[]).filter(x=>x.reported).map(x=>({name:x.rdc,value:x.incident_count})),"BA")}</div>
         <div class="ct4-table-wrap" style="margin-top:12px"><table class="ct4-table"><thead><tr><th>RDC</th><th class="r">Insiden</th><th class="r">Box</th><th class="r">Delivery</th><th class="r">Warehouse</th><th>Status</th></tr></thead><tbody>
