@@ -888,7 +888,7 @@
         <table>
           <tr><td>RDC Palembang</td><td>Baru aktif sejak September 2025 — rata-rata Inventory Days/Productivity kurang akurat karena periode rata-rata sumber data mencakup bulan sebelum aktif.</td></tr>
           <tr><td>Inventory Days &amp; Productivity</td><td>Berlabel "estimasi" karena diturunkan dari rata-rata periode, bukan dihitung langsung dari transaksi harian.</td></tr>
-          <tr><td>Business Impact</td><td>Ambang batas (Inventory Days 45 hari, Breakage 0.1%, dst) adalah asumsi awal — sebaiknya disesuaikan dengan standar internal SLS.</td></tr>
+          <tr><td>Business Impact</td><td>Ambang batas (Inventory Days 45 hari, Breakage 1 box/1.000 box, dst) adalah asumsi awal — sebaiknya disesuaikan dengan standar internal SLS.</td></tr>
         </table>
       </div>
       <div class="about-box"><h3>Riwayat</h3><p>Dibuat Agustus 2026, selama masa probation Bent sebagai Warehouse &amp; Logistic Manager. Backend data dipindah ke Supabase Agustus 2026 supaya bisa multi-user dan auto-update.</p></div>
@@ -1368,8 +1368,12 @@ const KPI_DEFS_REAL = [
       const avg = nationalAvgProd(); const best = bestRDCProd();
       return `Dari Total SDM <span class="detail-link" onclick="openDetail(event,'sdm')">${d.total_sdm} orang →</span><br><span style="font-size:10px;">vs Rata-rata Nasional ${fmtNum(avg)} · vs Terbaik ${best}(${fmtNum(RDC[best].prod)})</span>`;
     } },
-  {key:'pecah', label:'Breakage Rate (Pecah)', unit:'%', dataStatus:'manual', group:'quality', formula:'Source interim September 2026: Monthly Report / DATA_STOCK_OUT_PECAH. Formula legacy: Box Pecah ÷ Total Stock Out × 100%. Breakage Monitoring Jakarta masih trial sehingga belum menjadi source resmi Control Tower untuk periode September 2026.', get:(d)=>d.pecah_now, sowhat:()=>'% box pecah dari total stock out · September 2026 · INTERIM MANUAL. <span class="detail-link" onclick="openDetail(event,\'pecah\')">Per kategori →</span>' },
+  {key:'pecah', label:'Breakage Rate (Pecah)', unit:' /1.000 BOX', dataStatus:'manual', group:'quality', formula:'Source interim September 2026: Monthly Report / DATA_STOCK_OUT_PECAH. Formula legacy: Box Pecah ÷ Total Stock Out × 1.000. Breakage Monitoring Jakarta masih trial sehingga belum menjadi source resmi Control Tower untuk periode September 2026.', get:(d)=>brPctTo1k(d.pecah_now), sowhat:()=>'Box pecah per 1.000 box stock out · September 2026 · INTERIM MANUAL. <span class="detail-link" onclick="openDetail(event,\'pecah\')">Per kategori →</span>' },
 ];
+// Display conversions only: raw RDC percent and RPC per-10k data remain unchanged.
+function brPctTo1k(v){return v==null||v===''||!Number.isFinite(Number(v))?null:Number(v)*10}
+function br10kTo1k(v){return v==null||v===''||!Number.isFinite(Number(v))?null:Number(v)/10}
+function brFmt(v){return v==null||v===''||!Number.isFinite(Number(v))?'—':Number(v).toLocaleString('id-ID',{minimumFractionDigits:3,maximumFractionDigits:3})}
 const FINANCIAL_KPI_DEFS = [
   {label:'Working Capital Impact', need:'Nilai inventory harian dalam Rupiah (Finance)'},
   {label:'Dead Stock Value', need:'Stock per SKU + tanggal keluar terakhir + unit cost (bukan harga jual)'},
@@ -1430,7 +1434,7 @@ function renderPulse(selected){
       </div>
       <div class="pulse-metrics">
         <div><span>Occupancy</span><b>${fmtNum(d.occ_now)}%</b></div>
-        <div><span>Breakage</span><b>${fmtNum(d.pecah_now)}%</b></div>
+        <div><span>Breakage</span><b>${brFmt(brPctTo1k(d.pecah_now))}/1.000 BOX</b></div>
         <div><span>Inv. Days</span><b>${fmtNum(d.invdays)}</b></div>
         <div><span>Sisa Kap.</span><b>${fmtNum(d.caprem)}</b></div>
       </div>
@@ -1492,7 +1496,7 @@ function renderHighlightStrip(){
   const items = [
     {ico:'🏆', lbl:'HEALTH TERBAIK', val:best, sub:`${calcHealthScore(best).score}/100`, col:'var(--green)'},
     {ico:'⚠️', lbl:'PERLU PERHATIAN', val:worst, sub:`${calcHealthScore(worst).score}/100`, col:'var(--red)'},
-    {ico:'✅', lbl:'BREAKAGE TERENDAH', val:lowestPecah, sub:`${fmtNum(RDC[lowestPecah].pecah_now)}%`, col:'var(--green)'},
+    {ico:'✅', lbl:'BREAKAGE TERENDAH', val:lowestPecah, sub:`${brFmt(brPctTo1k(RDC[lowestPecah].pecah_now))}/1.000 BOX`, col:'var(--green)'},
     {ico:'📦', lbl:'SISA KAPASITAS TERBANYAK', val:mostCap, sub:`${fmtNum(RDC[mostCap].caprem)} box`, col:'var(--navy)'},
   ];
   el.innerHTML = `<div class="hl-strip">` + items.map(i=>`
@@ -1730,7 +1734,7 @@ function renderFinancialGrid(){
   const serviceIssue=issues.find(i=>/Perputaran Sangat Cepat/i.test(i.issue));
   grid.innerHTML=`<div class="exposure-v3-grid">
     <div class="exposure-v3-card capacity"><div class="exposure-v3-label">Capacity Exposure</div><div class="exposure-v3-value">${excessBoxes?excessBoxes.toLocaleString('id-ID')+' box':'NORMAL'}</div><div class="exposure-v3-sub">${excessBoxes?`${overload.length} RDC di atas design capacity.`:'Tidak ada RDC overload pada scope ini.'}</div></div>
-    <div class="exposure-v3-card quality"><div class="exposure-v3-label">Quality Exposure</div><div class="exposure-v3-value">${worstBreakage?RDC[worstBreakage].pecah_now.toFixed(3)+'%':'NORMAL'}</div><div class="exposure-v3-sub">${worstBreakage?`${breakageHigh.length} RDC di atas threshold legacy; root cause wajib dari Breakage Monitoring.`:'Tidak ada aggregate breakage di atas threshold legacy.'}</div></div>
+    <div class="exposure-v3-card quality"><div class="exposure-v3-label">Quality Exposure</div><div class="exposure-v3-value">${worstBreakage?brFmt(brPctTo1k(RDC[worstBreakage].pecah_now))+'/1.000 BOX':'NORMAL'}</div><div class="exposure-v3-sub">${worstBreakage?`${breakageHigh.length} RDC di atas threshold legacy; root cause wajib dari Breakage Monitoring.`:'Tidak ada aggregate breakage di atas threshold legacy.'}</div></div>
     <div class="exposure-v3-card service"><div class="exposure-v3-label">Service / Inventory Exposure</div><div class="exposure-v3-value">${invRisk.length?invRisk.length+' RDC':'NOT QUANTIFIED'}</div><div class="exposure-v3-sub">${invRisk.length?'Inventory-days berada di luar rentang sehat; validasi dengan demand/aging.':'SLA/OTIF authoritative belum cukup untuk kuantifikasi service exposure.'}</div></div>
     <div class="exposure-v3-card financial"><div class="exposure-v3-label">Financial Exposure</div><div class="exposure-v3-value">NOT YET QUANTIFIED</div><div class="exposure-v3-sub">Nilai Rupiah menunggu cost/value authoritative dari Finance, TMS, dan sumber biaya terkait.</div></div>
   </div>`;
@@ -1944,14 +1948,14 @@ function renderTrend(rdcName){
   const d = RDC[rdcName];
   const cards = [
     {label:'Occupancy', vals:d.occ_trend, months:d.occ_months, unit:'%', color:'#F59E0B'},
-    {label:'Breakage Rate (Pecah)', vals:d.pecah_trend, months:d.pecah_months, unit:'%', color:'#DC2626'},
+    {label:'Breakage Rate (Pecah)', vals:d.pecah_trend.map(brPctTo1k), months:d.pecah_months, unit:' /1.000 BOX', color:'#DC2626'},
     {label:'Volume Pengiriman', vals:d.delivery_trend, months:d.delivery_months, unit:' box', color:'#1F3864'},
   ];
   grid.innerHTML = cards.map(c=>{
     const last=c.vals[c.vals.length-1], first=c.vals[0]; const diff=last-first;
     const arrow = diff===0?'':(diff>0?'▲':'▼');
     return `<div class="trend-card">
-      <div class="trend-top"><div class="trend-label">${c.label}</div><span style="font-size:10.5px;font-weight:700;color:var(--ink-soft)">${arrow} ${Math.abs(diff).toFixed(c.unit==='%'?3:0)}${c.unit==='%'?'%':''}</span></div>
+      <div class="trend-top"><div class="trend-label">${c.label}</div><span style="font-size:10.5px;font-weight:700;color:var(--ink-soft)">${arrow} ${Math.abs(diff).toFixed(c.unit==='%'||c.unit.includes('1.000')?3:0)}${c.unit==='%'?'%':''}</span></div>
       <div class="trend-now">${fmtNum(last)}${c.unit}</div>
       <div class="trend-sub">${displayName(rdcName)} — ${c.months.length} bulan terakhir ${c.label==='Volume Pengiriman' ? '· <span class=\"detail-link\" onclick=\"openDetail(event,\'deliv\')\">Per channel →</span>' : ''}</div>
       <div class="trend-svg-wrap">${buildSVG(c.vals, c.color)}</div>
@@ -2130,7 +2134,7 @@ function renderBenchmark(rdcName){
     {key:'occ_now', label:'Occupancy', unit:'%', higherIsBetter:false},
     {key:'invdays', label:'Inventory Days', unit:' hari', higherIsBetter:false},
     {key:'prod', label:'Productivity', unit:' box/SDM/bln', higherIsBetter:true},
-    {key:'pecah_now', label:'Breakage', unit:'%', higherIsBetter:false},
+    {key:'pecah_now', label:'Breakage', unit:' /1.000 BOX', higherIsBetter:false},
     {key:'caprem', label:'Capacity Remaining', unit:' box', higherIsBetter:true},
   ];
   const rows = metrics.map(m=>{
@@ -2139,9 +2143,9 @@ function renderBenchmark(rdcName){
     const comparable = true; // same period (Sep 2026), same denominator across all 5 RDC — data availability equal
     return `<tr>
       <td><b>${m.label}</b></td>
-      <td>${fmtNum(d[m.key])}${m.unit}</td>
-      <td>${fmtNum(Math.round(avg*10)/10)}${m.unit}</td>
-      <td>${best} (${fmtNum(RDC[best][m.key])}${m.unit})</td>
+      <td>${m.key==='pecah_now'?brFmt(brPctTo1k(d[m.key])):fmtNum(d[m.key])}${m.unit}</td>
+      <td>${m.key==='pecah_now'?brFmt(brPctTo1k(avg)):fmtNum(Math.round(avg*10)/10)}${m.unit}</td>
+      <td>${best} (${m.key==='pecah_now'?brFmt(brPctTo1k(RDC[best][m.key])):fmtNum(RDC[best][m.key])}${m.unit})</td>
       <td>${comparable ? '<span style="color:var(--green);">✓ Comparable</span>' : 'Not Comparable'}</td>
     </tr>`;
   }).join('');
@@ -2211,9 +2215,9 @@ function enrichInsightV2(iss){
     decision=`Approve feasibility study transfer ${over} → ${spare}; minta simulasi cost TMS + daftar SKU yang aman dipindahkan sebelum release.`;
   } else if(iss.issue?.includes('Breakage Tinggi') && d){
     const r=rankMetric(iss.rdcName,'pecah_now',false); const t=trendSignal(d.pecah_trend,true); const ratio=d.pecah_now/0.1;
-    evidence=[`Aggregate breakage ${d.pecah_now}% vs threshold 0.100%`,`Gap +${(d.pecah_now-0.1).toFixed(3)} ppt`,r?`Rank ${r.rank}/${r.total} breakage tertinggi`:null,t.text].filter(Boolean);
+    evidence=[`Aggregate breakage ${brFmt(brPctTo1k(d.pecah_now))}/1.000 BOX vs threshold 1,000/1.000 BOX`,`Gap +${brFmt(brPctTo1k(d.pecah_now-0.1))}/1.000 BOX`,r?`Rank ${r.rank}/${r.total} breakage tertinggi`:null,t.text].filter(Boolean);
     insight=`Indikator breakage agregat dashboard berada ${ratio.toFixed(1)}× di atas threshold legacy. Ini bukan pengganti KPI resmi Delivery Breakage Rate dan Warehouse Breakage Rate; penyebab belum boleh diasumsikan sebelum drill-down incident, item, vendor/driver dan cause di Breakage Monitoring.`;
-    exposureLabel='Quality Exposure'; exposureValue=`Gap +${(d.pecah_now-0.1).toFixed(3)} ppt di atas threshold; exposure finansial belum dihitung karena nilai/box belum tersedia.`;
+    exposureLabel='Quality Exposure'; exposureValue=`Gap +${brFmt(brPctTo1k(d.pecah_now-0.1))}/1.000 BOX di atas threshold; exposure finansial belum dihitung karena nilai/box belum tersedia.`;
     decision=`Tidak perlu approval management saat ini. SPV/RDC Manager lakukan root cause investigation di Breakage Monitoring; eskalasi hanya bila repeat incident, vendor issue, policy national, atau kebutuhan budget terkonfirmasi.`;
   } else if(iss.issue?.includes('Perputaran Stock Lambat') && d){
     const excess=Math.max(0,d.invdays-45); evidence=[`Inventory Days ${d.invdays} vs target ~45`,`Excess ${excess.toFixed(0)} hari`,`Status ${invDaysStatus(d.invdays).label}`];
@@ -2264,7 +2268,7 @@ function calcRdcIssues(rdcName){
 
   if(d.pecah_now>0.1){
     issues.push({ rdcName, status:'red', issue:`Breakage Tinggi — ${dn}`,
-      current:`${d.pecah_now}%`, target:'0.100%', gap:`+${(d.pecah_now-0.1).toFixed(3)}% — Di Atas Ambang/Perlu Perhatian`,
+      current:`${brFmt(brPctTo1k(d.pecah_now))}/1.000 BOX`, target:'1,000/1.000 BOX', gap:`+${brFmt(brPctTo1k(d.pecah_now-0.1))}/1.000 BOX — Di Atas Ambang/Perlu Perhatian`,
       businessImpact:'Kerugian nilai barang & potensi komplain toko.',
       financialImpact:'DATA REQUIRED', financialNote:'Rata-rata nilai produk per box (Finance/Commercial)',
       action:`Buka Breakage Monitoring untuk identifikasi Pareto root cause, repeat incident, item, vendor/driver, dan cause di ${dn}.`, benefit:'DATA REQUIRED', dataStatus:'real', severity: 60+d.pecah_now*50 });
@@ -2409,9 +2413,9 @@ function renderImpact(rdcName){
     const occGap = (CONFIG.occ_watch_pct - d.occ_now).toFixed(1);
     const pecahGap = (0.1 - d.pecah_now).toFixed(3);
     issues.push({status:'green', issue:`Semua Indikator Normal — ${displayName(rdcName)}`,
-      current:`Occ ${d.occ_now}% · Pecah ${d.pecah_now}%`, target:`≤${CONFIG.occ_overload_pct}% · ≤0.100%`,
-      gap:`Occ ${occGap}% menuju batas Pantau · Pecah ${pecahGap}% menuju ambang — Normal/Wajar`,
-      businessImpact:`Occupancy ${d.occ_now}% (sisa kapasitas ${d.caprem.toLocaleString('id-ID')} box), Inventory Days ${d.invdays} hari, Productivity ${fmtNum(d.prod)} box/SDM/bln, Breakage ${d.pecah_now}% — semua dalam rentang sehat, tidak ada isu signifikan terdeteksi pada periode ini.`,
+      current:`Occ ${d.occ_now}% · Pecah ${brFmt(brPctTo1k(d.pecah_now))}/1.000 BOX`, target:`≤${CONFIG.occ_overload_pct}% · ≤1,000/1.000 BOX`,
+      gap:`Occ ${occGap}% menuju batas Pantau · Pecah ${brFmt(brPctTo1k(pecahGap))}/1.000 BOX menuju ambang — Normal/Wajar`,
+      businessImpact:`Occupancy ${d.occ_now}% (sisa kapasitas ${d.caprem.toLocaleString('id-ID')} box), Inventory Days ${d.invdays} hari, Productivity ${fmtNum(d.prod)} box/SDM/bln, Breakage ${brFmt(brPctTo1k(d.pecah_now))}/1.000 BOX — semua dalam rentang sehat, tidak ada isu signifikan terdeteksi pada periode ini.`,
       financialImpact:'-', action:'Pertahankan kondisi saat ini, tidak ada tindakan mendesak diperlukan.', benefit:'-', dataStatus:'real'});
   }
   enrichWithAction(issues);
@@ -2961,11 +2965,11 @@ function openDetail(evt, type){
     html += '<div class="detail-section-title">Granit</div>';
     html += `<div class="detail-row"><span class="label">Stock Out</span><span class="value">${fmtNum(m.stockout_granit_box)} box</span></div>`;
     html += `<div class="detail-row"><span class="label">Pecah</span><span class="value">${fmtNum(m.pecah_granit_box)} box</span></div>`;
-    html += `<div class="detail-row total"><span class="label">Rasio Pecah</span><span class="value">${(m.pecah_granit_pct*100).toFixed(3)}%</span></div>`;
+    html += `<div class="detail-row total"><span class="label">Rasio Pecah</span><span class="value">${m.pecah_granit_pct==null?'—':brFmt(Number(m.pecah_granit_pct)*1000)}/1.000 BOX</span></div>`;
     html += '<div class="detail-section-title">Roman</div>';
     html += `<div class="detail-row"><span class="label">Stock Out</span><span class="value">${fmtNum(m.stockout_roman_box)} box</span></div>`;
     html += `<div class="detail-row"><span class="label">Pecah</span><span class="value">${fmtNum(m.pecah_roman_box)} box</span></div>`;
-    html += `<div class="detail-row total"><span class="label">Rasio Pecah</span><span class="value">${(m.pecah_roman_pct*100).toFixed(3)}%</span></div>`;
+    html += `<div class="detail-row total"><span class="label">Rasio Pecah</span><span class="value">${m.pecah_roman_pct==null?'—':brFmt(Number(m.pecah_roman_pct)*1000)}/1.000 BOX</span></div>`;
   }
 
   if(type==='deliv'){
@@ -4242,18 +4246,18 @@ async function exportExcel(){
   if(managerRows.length===1) managerRows.push(['Data KPI Manager belum dimuat. Buka Dashboard Utama lalu ulangi download.']);
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(managerRows), '6 KPI Manager');
 
-  const summaryRows = [['RDC','Occupancy %','Capacity Remaining (box)','Inventory Days','Productivity (box/SDM/bln)','Breakage %','Total SDM','Status Terakhir Update']];
+  const summaryRows = [['RDC','Occupancy %','Capacity Remaining (box)','Inventory Days','Productivity (box/SDM/bln)','Breakage (box/1.000 box)','Total SDM','Status Terakhir Update']];
   rdcNames.forEach(n=>{
     const d = RDC[n]; const m = RDC_MASTER[n]||{};
-    summaryRows.push([n, d.occ_now, d.caprem, d.invdays, d.prod, d.pecah_now, d.total_sdm, m.updated_at ? new Date(m.updated_at).toLocaleString('id-ID') : '-']);
+    summaryRows.push([n, d.occ_now, d.caprem, d.invdays, d.prod, brPctTo1k(d.pecah_now), d.total_sdm, m.updated_at ? new Date(m.updated_at).toLocaleString('id-ID') : '-']);
   });
   const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows);
   XLSX.utils.book_append_sheet(wb, wsSummary, 'Ringkasan KPI');
 
-  const trendRows = [['RDC','Bulan','Occupancy %','Pecah %']];
+  const trendRows = [['RDC','Bulan','Occupancy %','Pecah (box/1.000 box)']];
   rdcNames.forEach(n=>{
     const d = RDC[n];
-    (d.occ_months||[]).forEach((m,i)=>{ trendRows.push([n, m, d.occ_trend[i], d.pecah_trend[i]??'']); });
+    (d.occ_months||[]).forEach((m,i)=>{ trendRows.push([n, m, d.occ_trend[i], brPctTo1k(d.pecah_trend[i])??'']); });
   });
   const wsTrend = XLSX.utils.aoa_to_sheet(trendRows);
   XLSX.utils.book_append_sheet(wb, wsTrend, 'Tren Bulanan');
@@ -4265,9 +4269,9 @@ async function exportExcel(){
     snapRows = await sbSelect('rdc_snapshot_log', q);
   }catch(e){ snapRows = []; }
 
-  const dailyRows = [['RDC','Tanggal','Occupancy %','Stock (box)','Kapasitas (box)','Breakage %','Total SDM','Diupdate Oleh']];
+  const dailyRows = [['RDC','Tanggal','Occupancy %','Stock (box)','Kapasitas (box)','Breakage (box/1.000 box)','Total SDM','Diupdate Oleh']];
   snapRows.forEach(r=>{
-    dailyRows.push([r.rdc_name, r.snapshot_date, r.occ_pct??'-', r.stock_current_box??'-', r.kapasitas_box??'-', r.pecah_ratio!=null?(Number(r.pecah_ratio)*100).toFixed(3):'-', r.total_sdm??'-', r.updated_by??'-']);
+    dailyRows.push([r.rdc_name, r.snapshot_date, r.occ_pct??'-', r.stock_current_box??'-', r.kapasitas_box??'-', r.pecah_ratio!=null?Number((Number(r.pecah_ratio)*1000).toFixed(3)):'-', r.total_sdm??'-', r.updated_by??'-']);
   });
   if(dailyRows.length===1) dailyRows.push(['(Belum ada riwayat harian tercatat — riwayat baru mulai terkumpul sejak fitur ini aktif; akan makin lengkap seiring waktu)']);
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(dailyRows), 'Rekap Harian');
@@ -4295,14 +4299,14 @@ async function exportExcel(){
   }
 
   const weekly = aggregateBy(isoWeekLabel);
-  const weeklyRows = [['RDC','Minggu','Rata-rata Occupancy %','Rata-rata Breakage %','Stock Terakhir Minggu Itu (box)']];
-  weekly.forEach(e=>{ weeklyRows.push([e.rdc, e.label, e.occN?Math.round(e.occSum/e.occN*10)/10:'-', e.pecahN?((e.pecahSum/e.pecahN)*100).toFixed(3):'-', e.lastStock??'-']); });
+  const weeklyRows = [['RDC','Minggu','Rata-rata Occupancy %','Rata-rata Breakage (box/1.000 box)','Stock Terakhir Minggu Itu (box)']];
+  weekly.forEach(e=>{ weeklyRows.push([e.rdc, e.label, e.occN?Math.round(e.occSum/e.occN*10)/10:'-', e.pecahN?Number(((e.pecahSum/e.pecahN)*1000).toFixed(3)):'-', e.lastStock??'-']); });
   if(weeklyRows.length===1) weeklyRows.push(['(Belum ada riwayat harian tercatat — riwayat baru mulai terkumpul sejak fitur ini aktif; akan makin lengkap seiring waktu)']);
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(weeklyRows), 'Rekap Mingguan');
 
   const monthly = aggregateBy(d=>d.slice(0,7));
-  const monthlyRows2 = [['RDC','Bulan','Rata-rata Occupancy % (log harian)','Rata-rata Breakage % (log harian)','Stock Akhir Bulan (box)']];
-  monthly.forEach(e=>{ monthlyRows2.push([e.rdc, e.label, e.occN?Math.round(e.occSum/e.occN*10)/10:'-', e.pecahN?((e.pecahSum/e.pecahN)*100).toFixed(3):'-', e.lastStock??'-']); });
+  const monthlyRows2 = [['RDC','Bulan','Rata-rata Occupancy % (log harian)','Rata-rata Breakage (box/1.000 box) (log harian)','Stock Akhir Bulan (box)']];
+  monthly.forEach(e=>{ monthlyRows2.push([e.rdc, e.label, e.occN?Math.round(e.occSum/e.occN*10)/10:'-', e.pecahN?Number(((e.pecahSum/e.pecahN)*1000).toFixed(3)):'-', e.lastStock??'-']); });
   if(monthlyRows2.length===1) monthlyRows2.push(['(Belum ada riwayat harian tercatat — untuk histori bulanan yang sudah ada sebelumnya, lihat sheet "Tren Bulanan")']);
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(monthlyRows2), 'Rekap Bulanan (Log Harian)');
 
@@ -4323,10 +4327,10 @@ async function exportExcel(){
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sdmRows), 'Detail SDM & Aset');
 
   // Detail: Breakage per Kategori
-  const pecahRows = [['RDC','Granit - Stock Out (box)','Granit - Pecah (box)','Granit - Rasio Pecah %','Roman - Stock Out (box)','Roman - Pecah (box)','Roman - Rasio Pecah %']];
+  const pecahRows = [['RDC','Granit - Stock Out (box)','Granit - Pecah (box)','Granit - Rasio Pecah (box/1.000 box)','Roman - Stock Out (box)','Roman - Pecah (box)','Roman - Rasio Pecah (box/1.000 box)']];
   rdcNames.forEach(n=>{
     const m = RDC_MASTER[n]||{};
-    pecahRows.push([n, m.stockout_granit_box??'-', m.pecah_granit_box??'-', m.pecah_granit_pct!=null?(m.pecah_granit_pct*100).toFixed(3):'-', m.stockout_roman_box??'-', m.pecah_roman_box??'-', m.pecah_roman_pct!=null?(m.pecah_roman_pct*100).toFixed(3):'-']);
+    pecahRows.push([n, m.stockout_granit_box??'-', m.pecah_granit_box??'-', m.pecah_granit_pct!=null?Number((m.pecah_granit_pct*1000).toFixed(3)):'-', m.stockout_roman_box??'-', m.pecah_roman_box??'-', m.pecah_roman_pct!=null?Number((m.pecah_roman_pct*1000).toFixed(3)):'-']);
   });
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(pecahRows), 'Detail Breakage');
 
@@ -4654,11 +4658,11 @@ function nbcRateCardHtml(title, sub, m, unit){
   const trendKnown = m.trend_pct != null;
   return `<div class="nbc-rate-card">
     <div class="lbl">${title}</div>
-    <div class="val">${m.rate}<small> / 10.000 ${unit}</small></div>
+    <div class="val">${brFmt(br10kTo1k(m.rate))}<small> / 1.000 ${unit}</small></div>
     <div style="font-size:11px;color:var(--stone);">${sub}</div>
     <div class="nbc-rate-row">
-      <span>Target Final: <b>${m.target_final}</b></span>
-      <span class="${gapUp?'nbc-gap-up':'nbc-gap-down'}">${gapUp?'▲':'▼'} Gap ${gapUp?'+':''}${m.gap} (${gapUp?'+':''}${m.gap_pct}%)</span>
+      <span>Target Final: <b>${brFmt(br10kTo1k(m.target_final))}</b></span>
+      <span class="${gapUp?'nbc-gap-up':'nbc-gap-down'}">${gapUp?'▲':'▼'} Gap ${gapUp?'+':''}${brFmt(br10kTo1k(m.gap))} (${gapUp?'+':''}${m.gap_pct}%)</span>
     </div>
     ${trendKnown ? `<div class="nbc-rate-row"><span>Trend vs bulan lalu</span>
       <span class="${m.trend_pct>0?'nbc-gap-up':'nbc-gap-down'}">${m.trend_pct>0?'▲':'▼'} ${Math.abs(m.trend_pct)}%</span></div>` : ''}
@@ -4706,16 +4710,16 @@ async function renderNbcOverview(){
 function nbcTargetProgress(title, m){
   const pct = m.recovery_pct==null ? 0 : Math.min(100, Math.max(0, m.recovery_pct));
   return `<div class="nbc-rate-card">
-    <div class="lbl">${title} — Target Progress</div>
+    <div class="lbl">${title} — Target Progress /1.000 BOX</div>
     <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--stone);margin-top:8px;">
-      <span>Baseline<br><b style="font-size:13px;color:var(--ink);">${m.baseline}</b></span>
-      <span>Interim (12 mgg)<br><b style="font-size:13px;color:var(--ink);">≤${m.interim}</b></span>
-      <span>Final<br><b style="font-size:13px;color:var(--ink);">≤${m.target_final}</b></span>
+      <span>Baseline<br><b style="font-size:13px;color:var(--ink);">${brFmt(br10kTo1k(m.baseline))}</b></span>
+      <span>Interim (12 mgg)<br><b style="font-size:13px;color:var(--ink);">≤${brFmt(br10kTo1k(m.interim))}</b></span>
+      <span>Final<br><b style="font-size:13px;color:var(--ink);">≤${brFmt(br10kTo1k(m.target_final))}</b></span>
     </div>
     <div style="background:var(--border);border-radius:4px;height:6px;margin:10px 0 4px;overflow:hidden;">
       <div style="background:${pct>=100?'var(--green)':'var(--clay)'};height:100%;width:${pct}%;"></div>
     </div>
-    <div style="font-size:11px;color:var(--stone);">Current <b>${m.rate}</b> · Recovery ${m.recovery_pct!=null?m.recovery_pct+'%':'-'}</div>
+    <div style="font-size:11px;color:var(--stone);">Current <b>${brFmt(br10kTo1k(m.rate))}</b> · Recovery ${m.recovery_pct!=null?m.recovery_pct+'%':'-'}</div>
   </div>`;
 }
 
@@ -4965,14 +4969,14 @@ function nbcRekapTableHtml(d){
   if(!all.length) return '<div class="nbc-placeholder">Belum ada data breakage untuk rentang periode ini.</div>';
   const th = `<tr style="background:var(--navy);color:#fff;text-align:right;">
     <th style="padding:6px 10px;text-align:left;">Bulan</th><th style="padding:6px 10px;text-align:left;">RDC</th>
-    <th style="padding:6px 10px;">Pecah Kiriman</th><th style="padding:6px 10px;">Delivered</th><th style="padding:6px 10px;">D-Rate</th>
-    <th style="padding:6px 10px;">Pecah Gudang</th><th style="padding:6px 10px;">Stock Exp.</th><th style="padding:6px 10px;">W-Rate</th></tr>`;
+    <th style="padding:6px 10px;">Pecah Kiriman</th><th style="padding:6px 10px;">Delivered</th><th style="padding:6px 10px;">D-Rate /1.000 BOX</th>
+    <th style="padding:6px 10px;">Pecah Gudang</th><th style="padding:6px 10px;">Stock Exp.</th><th style="padding:6px 10px;">W-Rate /1.000 BOX</th></tr>`;
   const tr = (label, r, bold) => `<tr style="border-bottom:1px solid var(--border);${bold?'background:#F7F5F1;font-weight:700;':''}">
     <td style="padding:6px 10px;text-align:left;">${esc(r.bulan||r.period)}</td><td style="padding:6px 10px;text-align:left;">${esc(label)}</td>
     <td style="padding:6px 10px;text-align:right;">${fmtNum(r.pecah_kiriman)}</td><td style="padding:6px 10px;text-align:right;">${fmtNum(r.delivered)}</td>
-    <td style="padding:6px 10px;text-align:right;">${r.d_rate??'-'}</td>
+    <td style="padding:6px 10px;text-align:right;">${brFmt(br10kTo1k(r.d_rate))}</td>
     <td style="padding:6px 10px;text-align:right;">${fmtNum(r.pecah_gudang)}</td><td style="padding:6px 10px;text-align:right;">${fmtNum(r.stock_exposure)}</td>
-    <td style="padding:6px 10px;text-align:right;">${r.w_rate??'-'}</td></tr>`;
+    <td style="padding:6px 10px;text-align:right;">${brFmt(br10kTo1k(r.w_rate))}</td></tr>`;
   const rdcRows = rows.map(r=>tr(r.rdc, r, false)).join('');
   const allRows = all.map(r=>tr('ALL RDC (SUM/SUM)', r, true)).join('');
   return `<table style="width:100%;border-collapse:collapse;font-size:12px;">
@@ -4981,6 +4985,7 @@ function nbcRekapTableHtml(d){
 }
 function nbcTrendHtml(series){
   if(!series.length) return '<div class="nbc-placeholder">Belum ada data tren untuk rentang ini.</div>';
+  series=series.map(s=>({...s,delivery_rate:br10kTo1k(s.delivery_rate),warehouse_rate:br10kTo1k(s.warehouse_rate),delivery_target:br10kTo1k(s.delivery_target),warehouse_target:br10kTo1k(s.warehouse_target)}));
   const W=700,H=160,pad=30;
   function chart(key, targetKey, title, color){
     const vals = series.map(s=>s[key]).filter(v=>v!=null);
@@ -5005,25 +5010,25 @@ function nbcTrendHtml(series){
     </div>`;
   }
   return `<div style="display:grid;grid-template-columns:1fr;gap:14px;">
-    ${chart('delivery_rate','delivery_target','Delivery Breakage Rate — Trend','#1F3864')}
-    ${chart('warehouse_rate','warehouse_target','Warehouse Breakage Rate — Trend','#C46A1F')}
+    ${chart('delivery_rate','delivery_target','Delivery Breakage Rate — Trend /1.000 BOX','#1F3864')}
+    ${chart('warehouse_rate','warehouse_target','Warehouse Breakage Rate — Trend /1.000 BOX','#C46A1F')}
   </div>`;
 }
 function nbcComparisonHtml(rows){
   if(!rows.length) return '<div class="nbc-placeholder">Belum ada data untuk periode ini.</div>';
   const th = `<tr style="background:var(--navy);color:#fff;text-align:right;">
     <th style="padding:6px 10px;text-align:left;">RDC</th>
-    <th style="padding:6px 10px;">Delivery Rate</th><th style="padding:6px 10px;">Gap</th><th style="padding:6px 10px;">Trend</th>
-    <th style="padding:6px 10px;">Warehouse Rate</th><th style="padding:6px 10px;">Gap</th><th style="padding:6px 10px;">Trend</th>
+    <th style="padding:6px 10px;">Delivery Rate /1.000 BOX</th><th style="padding:6px 10px;">Gap</th><th style="padding:6px 10px;">Trend</th>
+    <th style="padding:6px 10px;">Warehouse Rate /1.000 BOX</th><th style="padding:6px 10px;">Gap</th><th style="padding:6px 10px;">Trend</th>
     <th style="padding:6px 10px;text-align:left;">Status</th></tr>`;
   return `<table style="width:100%;border-collapse:collapse;font-size:12px;"><thead>${th}</thead><tbody>
     ${rows.map(r=>`<tr style="border-bottom:1px solid var(--border);">
       <td style="padding:6px 10px;font-weight:600;">${esc(r.rdc)}</td>
-      <td style="padding:6px 10px;text-align:right;">${r.d_rate??'-'}</td>
-      <td style="padding:6px 10px;text-align:right;color:${r.d_gap>0?'#B3261E':'#1E7B34'};">${r.d_gap!=null?(r.d_gap>0?'+':'')+r.d_gap:'-'}</td>
+      <td style="padding:6px 10px;text-align:right;">${brFmt(br10kTo1k(r.d_rate))}</td>
+      <td style="padding:6px 10px;text-align:right;color:${r.d_gap>0?'#B3261E':'#1E7B34'};">${r.d_gap!=null?(r.d_gap>0?'+':'') +brFmt(br10kTo1k(r.d_gap)):'-'}</td>
       <td style="padding:6px 10px;text-align:right;">${r.d_trend!=null?(r.d_trend>0?'▲':'▼')+' '+Math.abs(r.d_trend)+'%':'-'}</td>
-      <td style="padding:6px 10px;text-align:right;">${r.w_rate??'-'}</td>
-      <td style="padding:6px 10px;text-align:right;color:${r.w_gap>0?'#B3261E':'#1E7B34'};">${r.w_gap!=null?(r.w_gap>0?'+':'')+r.w_gap:'-'}</td>
+      <td style="padding:6px 10px;text-align:right;">${brFmt(br10kTo1k(r.w_rate))}</td>
+      <td style="padding:6px 10px;text-align:right;color:${r.w_gap>0?'#B3261E':'#1E7B34'};">${r.w_gap!=null?(r.w_gap>0?'+':'') +brFmt(br10kTo1k(r.w_gap)):'-'}</td>
       <td style="padding:6px 10px;text-align:right;">${r.w_trend!=null?(r.w_trend>0?'▲':'▼')+' '+Math.abs(r.w_trend)+'%':'-'}</td>
       <td style="padding:6px 10px;"><span style="font-size:10.5px;font-weight:700;color:${r.status==='ABOVE TARGET'?'#B3261E':r.status==='ON TARGET'?'#1E7B34':'#946200'};">${esc(r.status)}</span></td>
     </tr>`).join('')}</tbody></table>`;
@@ -5293,11 +5298,11 @@ async function renderManagerKpiScorecard(){
     : (hasAuthoritativeValue(sla) ? dataValue(sla, 'SLA ', '') : 'DATA REQUIRED');
   const serviceStatus = String(otif.status||sla.status||'DATA REQUIRED');
   const warehouseValue = hasAuthoritativeValue(breakage)
-    ? dataValue(breakage, '', '/10k')
+    ? brFmt(br10kTo1k(breakage.current))+'/1.000 BOX'
     : String(breakage.status||'DATA REQUIRED').replaceAll('_',' ');
   const warehouseMeta = productivity!==null && productivity!==undefined
-    ? `Produktivitas ${fmtNum(Number(productivity))} box/SDM · Breakage ${hasAuthoritativeValue(breakage)?fmtNum(Number(breakage.current))+'/10k':String(breakage.status||'DATA REQUIRED').replaceAll('_',' ')}`
-    : `Breakage ${hasAuthoritativeValue(breakage)?fmtNum(Number(breakage.current))+'/10k':String(breakage.status||'DATA REQUIRED').replaceAll('_',' ')}`;
+    ? `Produktivitas ${fmtNum(Number(productivity))} box/SDM · Breakage ${hasAuthoritativeValue(breakage)?brFmt(br10kTo1k(breakage.current))+'/1.000 BOX':String(breakage.status||'DATA REQUIRED').replaceAll('_',' ')}`
+    : `Breakage ${hasAuthoritativeValue(breakage)?brFmt(br10kTo1k(breakage.current))+'/1.000 BOX':String(breakage.status||'DATA REQUIRED').replaceAll('_',' ')}`;
 
   MANAGER_KPI_LAST = [
     {key:'service', title:'Service Level', weight:20, value:serviceValue, status:serviceStatus,
@@ -5399,7 +5404,7 @@ async function renderPriorityKpiStrip(){
     }
 
     const cards = [
-      {key:'breakage', title:d.breakage?.data_status==='INTERIM MANUAL'?'BREAKAGE · MANUAL':'BREAKAGE', unit:d.breakage?.data_status==='INTERIM MANUAL'?'%':'/10k', data:d.breakage},
+      {key:'breakage', title:d.breakage?.data_status==='INTERIM MANUAL'?'BREAKAGE · MANUAL':'BREAKAGE', unit:'/1.000 BOX', data:{...d.breakage,current:d.breakage?.data_status==='INTERIM MANUAL'?brPctTo1k(d.breakage?.current):br10kTo1k(d.breakage?.current),gap:d.breakage?.data_status==='INTERIM MANUAL'?brPctTo1k(d.breakage?.gap):br10kTo1k(d.breakage?.gap),target:d.breakage?.data_status==='INTERIM MANUAL'?brPctTo1k(d.breakage?.target):br10kTo1k(d.breakage?.target)}},
       {key:'sla', title:'SLA', unit:'', data:d.sla},
       {key:'otif', title:'OTIF', unit:'', data:d.otif},
       {key:'logistic_cost', title:'LOGISTIC COST', unit:'', data:d.logistic_cost}
@@ -5412,8 +5417,8 @@ async function renderPriorityKpiStrip(){
         border-radius:8px;padding:11px 12px;cursor:pointer;background:#fff;">
         <div style="font-size:10px;font-weight:700;letter-spacing:.5px;color:var(--stone);">${c.title}</div>
         <div style="font-size:19px;font-weight:800;color:var(--navy);margin:4px 0 2px;">
-          ${hasReal && c.data.current!=null ? c.data.current+c.unit : (st==='CALCULATED'?'Lihat detail':st)}</div>
-        <div style="font-size:10px;color:${col};font-weight:700;">${st}${c.data.gap!=null?' · Gap '+(c.data.gap>0?'+':'')+c.data.gap:''}</div>
+          ${hasReal && c.data.current!=null ? (c.key==='breakage'?brFmt(c.data.current):c.data.current)+c.unit : (st==='CALCULATED'?'Lihat detail':st)}</div>
+        <div style="font-size:10px;color:${col};font-weight:700;">${st}${c.data.gap!=null?' · Gap '+(c.data.gap>0?'+':'')+ (c.key==='breakage'?brFmt(c.data.gap):c.data.gap):''}</div>
         <div style="font-size:10.5px;color:var(--navy);margin-top:6px;font-weight:600;">Lihat Detail →</div>
       </div>`;
     }).join('');
@@ -6157,7 +6162,7 @@ setTimeout(syncManagementStoryline,1200);
 <script src="/user_admin_v107.js?v=20261031-v52-account-password-login-verified"></script>
 <script src="/occupancy_monthly_v1.js?v=20261029-stock-month-sync"></script>
 <script src="/control_tower_v3.js?v=20261214-gmv-target-v7"></script>
-<script src="/control_tower_v9_ui.js?v=20261214-drilldown-v9"></script>
+<script src="/control_tower_v9_ui.js?v=20261224-per1000"></script>
 <script src="/commercial_kpi_live_v1.js?v=20261029-v41-excess-explainer"></script>
 <script src="/master_upload_v48.js?v=20261030-v48-secure-imports"></script>
 <script src="/retail_upload_oneclick_v54.js?v=20261105-retail-autodetect"></script>
